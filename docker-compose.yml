@@ -1,0 +1,50 @@
+name: plantilla-stack-equipo
+
+services:
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Configura MINIO_ROOT_PASSWORD en .env}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - type: bind
+        source: ./minio/data
+        target: /data
+    restart: unless-stopped
+
+  superset:
+    image: apache/superset:6.0.0
+    user: root
+    command: ["/bin/sh", "/opt/scripts/superset-start.sh"]
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Configura SUPERSET_SECRET_KEY en .env}
+      SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:-admin}
+      SUPERSET_ADMIN_FIRSTNAME: ${SUPERSET_ADMIN_FIRSTNAME:-Admin}
+      SUPERSET_ADMIN_LASTNAME: ${SUPERSET_ADMIN_LASTNAME:-User}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@example.com}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?Configura SUPERSET_ADMIN_PASSWORD en .env}
+      SUPERSET_CONFIG_PATH: /app/pythonpath_dev/superset_config.py
+    ports:
+      - "${SUPERSET_PORT:-9005}:8088"
+    volumes:
+      - type: bind
+        source: ./superset/home
+        target: /app/superset_home
+      - type: bind
+        source: ./superset/pythonpath_dev
+        target: /app/pythonpath_dev
+      - type: bind
+        source: ./scripts
+        target: /opt/scripts
+      - type: bind
+        source: ./analytics/duckdb
+        target: /app/duckdb
+      - superset-pip-cache:/root/.cache/pip
+    restart: unless-stopped
+
+volumes:
+  superset-pip-cache:
